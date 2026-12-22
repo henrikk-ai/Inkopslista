@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>Inköpslista</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="row">
+    <h1><button id="store" aria-haspopup="dialog"><span id="storeName"></span><svg width="14" height="9" aria-hidden="true"><path d="M1 1l6 6 6-6"/></svg></button></h1>
+    <span id="left" aria-live="polite"></span>
+  </div>
+  <div id="bar"><i></i></div>
+  <form id="add" class="row">
+    <input id="new" placeholder="Lägg till vara" aria-label="Lägg till vara" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" maxlength="120">
+    <label id="cam" aria-label="Läs in lista från bild">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3l1.8-2.5h6.4L17 7.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <input id="file" type="file" accept="image/*">
+    </label>
+  </form>
+</header>
+
+<main id="list"></main>
+<div id="empty" hidden>
+  <p class="big">Listan är tom</p>
+  <p>Skriv en vara ovanför, eller ta en bild på lappen med kameraknappen.</p>
+</div>
+<div id="foot"><button class="b" id="clean">Ta bort klara</button><button class="b" id="wipe">Töm listan</button></div>
+
+<dialog id="dItem" aria-labelledby="hItem"><form method="dialog">
+  <h2 id="hItem">Ändra vara</h2>
+  <label class="f">Namn<input id="iName" autocomplete="off" maxlength="120"></label>
+  <label class="f">Antal<input id="iQty" autocomplete="off" maxlength="20" placeholder="t.ex. ×2 eller 3 liter"></label>
+  <label class="f">Avdelning<select id="iDept"></select></label>
+  <div class="row"><button class="b" id="iDel" type="button">Ta bort</button><button class="b go" id="iSave">Spara</button></div>
+</form></dialog>
+
+<dialog id="dStore" aria-labelledby="hStore">
+  <div class="row"><h2 id="hStore">Butiker</h2><button class="b" id="sDone">Klar</button></div>
+  <div id="stores"></div>
+  <form class="row" id="sAdd"><input id="sNew" placeholder="Ny butik" aria-label="Ny butik" autocomplete="off" maxlength="40"><button class="b">Lägg till</button></form>
+  <h2 id="hOrder"></h2>
+  <p class="hint">Dra i handtaget så att ordningen stämmer med butiken.</p>
+  <div id="order"></div>
+  <form class="row" id="oAdd"><input id="oNew" placeholder="Ny avdelning" aria-label="Ny avdelning" autocomplete="off" maxlength="30"><button class="b">Lägg till</button></form>
+</dialog>
+
+<dialog id="dScan" aria-labelledby="hScan">
+  <div class="row"><h2 id="hScan">Läser bilden …</h2><button class="b" id="cNo">Avbryt</button></div>
+  <p class="hint" id="cHint" hidden>Kontrollera mot bilden och rätta det som blev fel. Avmarkera rader du inte vill ha.</p>
+  <div id="rows"></div>
+  <button class="b go wide" id="cYes" hidden></button>
+</dialog>
+
+<div id="toast" role="status" hidden><span></span><button hidden>Ångra</button></div>
+<script src="capacitor.js"></script>
+<script src="lexikon.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+'use strict';
+const { OTHER, DEPTS, guess, splitQty, parse, cap } = Lexikon;
+const $ = id => document.getElementById(id);
+const native = !!window.Capacitor?.isNativePlatform?.();
+const Bild = native ? Capacitor.registerPlugin('Bildlasare') : null;
+const KEY = 'inkopslista-1';
+
+const START = {
+  v: 1, cur: 'coop', extra: [], items: [], learned: {},
+  stores: [
+    { id: 'coop', name: 'Coop Marieberg', order: ['Hem', 'Frukt & grönt', 'Mejeri & ägg', 'Frys', 'Ost & chark', 'Kött', 'Bröd', 'Husdjur', 'Skafferi', 'Konserv', 'Dryck', 'Snacks'] },
+    { id: 'ica', name: 'ICA Maxi Boglundsängen', order: ['Hem', 'Bröd', 'Ost & chark', 'Kött', 'Frukt & grönt', 'Mejeri & ägg', 'Skafferi', 'Konserv', 'Husdjur', 'Frys', 'Dryck', 'Snacks'] }
+  ]
+};
+let S = structuredClone(START);
+
+/* ---------- lagring ---------- */
+const valid = s => s && s.v === 1 && Array.isArray(s.items) && s.stores?.length;
+async function load() {
+  let raw = null;
+  try { raw = native ? (await Bild.loadState()).json : null; } catch {}
+  if (!raw) try { raw = localStorage.getItem(KEY); } catch {}
+  try { const s = JSON.parse(raw); if (valid(s)) S = s; } catch {}
+}
+function save() {
+  const json = JSON.stringify(S);
+  try { localStorage.setItem(KEY, json); } catch {}
+  if (native) Bild.saveState({ json }).catch(() => {});
+}
+const commit = () => { save(); draw(); };
+
+/* ---------- butik och avdelning ---------- */
+const store = () => S.stores.find(s => s.id === S.cur) || S.stores[0];
+const depts = () => [...DEPTS, ...S.extra];
+const order = (s = store()) => { const d = depts(), o = s.order.filter(x => d.includes(x)); return [...o, ...d.filter(x => !o.includes(x))]; };
+const lc = s => s.trim().toLowerCase();
+/* Flyttar man en vara minns appen det: först för butiken, sedan från andra butiker, annars gissning. */
+function place(name) {
+  const k = lc(name), ok = d => d === OTHER || depts().includes(d);
+  for (const id of [store().id, ...S.stores.map(s => s.id)]) { const d = S.learned[id]?.[k]; if (d && ok(d)) return d; }
+  return guess(name);
+}
+const learn = (name, d) => { (S.learned[store().id] ??= {})[lc(name)] = d; };
+let seq = 0;
+const newId = () => Date.now().toString(36) + (seq++).toString(36);
+function addItem(name, qty) {
+  const same = S.items.find(i => lc(i.name) === lc(name) && i.qty === qty);
+  if (same) { same.done = false; return false; }
+  S.items.push({ id: newId(), name: cap(name), qty, done: false });
+  return true;
+}
+
+/* ---------- hjälp ---------- */
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k.startsWith('aria') || k === 'for' ? e.setAttribute(k, v) : (e[k] = v);
+  e.append(...kids.filter(x => x != null && x !== ''));
+  return e;
+}
+const fillDepts = (sel, cur) => sel.replaceChildren(...[...order(), OTHER].map(d => new Option(d, d, false, d === cur)));
+let tt;
+function toast(text, undo) {
+  const t = $('toast'), b = t.querySelector('button');
+  t.querySelector('span').textContent = text; b.hidden = !undo; t.hidden = false;
+  b.onclick = () => { t.hidden = true; undo(); };
+  clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, undo ? 6000 : 3000);
+}
+function undoable(text, fn) {
+  const before = JSON.stringify(S);
+  fn(); commit();
+  toast(text, () => { S = JSON.parse(before); commit(); if ($('dStore').open) drawStore(); });
+}
+
+/* ---------- listan ---------- */
+function draw() {
+  $('storeName').textContent = store().name;
+  const groups = Map.groupBy ? Map.groupBy(S.items, i => place(i.name)) : S.items.reduce((m, i) => { const d = place(i.name); m.set(d, [...(m.get(d) || []), i]); return m; }, new Map());
+  $('list').replaceChildren(...[...order(), OTHER].filter(d => groups.has(d)).map(d => el('section', {},
+    el('h2', { textContent: d }),
+    ...groups.get(d).map(i => {
+      const box = el('input', { type: 'checkbox', checked: i.done });
+      box.onchange = () => { i.done = box.checked; save(); tally(); };
+      const more = el('button', { className: 'more', type: 'button', textContent: '⋯', 'aria-label': 'Ändra ' + i.name });
+      more.onclick = () => openItem(i);
+      return el('div', { className: 'it' }, el('label', {}, box, el('span', {}, el('b', { textContent: i.name }), i.qty && el('em', { textContent: i.qty }))), more);
+    }))));
+  tally();
+}
+function tally() {
+  const n = S.items.length, k = S.items.filter(i => i.done).length;
+  $('left').textContent = !n ? '' : k === n ? 'Klart!' : `${n - k} kvar`;
+  $('bar').firstChild.style.width = (n ? 100 * k / n : 0) + '%';
+  $('empty').hidden = n > 0; $('foot').hidden = !n; $('clean').hidden = !k;
+  for (const s of document.querySelectorAll('section')) s.classList.toggle('all', !s.querySelector('input:not(:checked)'));
+}
+$('add').onsubmit = e => {
+  e.preventDefault();
+  const v = $('new').value.trim(); if (!v) return;
+  $('new').value = '';
+  const { name, qty } = splitQty(v), fresh = addItem(name, qty);
+  commit();
+  toast(fresh ? `${cap(name)} ligger under ${place(name)}.` : `${cap(name)} finns redan på listan.`);
+};
+$('clean').onclick = () => undoable('Klara varor borttagna.', () => { S.items = S.items.filter(i => !i.done); });
+$('wipe').onclick = () => undoable('Listan är tömd.', () => { S.items = []; });
+
+/* ---------- ändra en vara ---------- */
+let cur = null;
+function openItem(i) {
+  cur = i; $('iName').value = i.name; $('iQty').value = i.qty; fillDepts($('iDept'), place(i.name));
+  $('dItem').showModal(); document.activeElement?.blur();
+}
+$('iSave').onclick = () => {
+  const name = $('iName').value.trim(), d = $('iDept').value;
+  if (!name || !cur) return;
+  const was = place(cur.name);
+  cur.name = cap(name); cur.qty = $('iQty').value.trim();
+  if (d !== was) learn(name, d);
+  commit();
+};
+$('iDel').onclick = () => { $('dItem').close(); const i = cur; undoable(`${i.name} borttagen.`, () => { S.items = S.items.filter(x => x !== i); }); };
+
+/* ---------- butiker och ordning ---------- */
+$('store').onclick = () => { drawStore(); $('dStore').showModal(); $('dStore').scrollTop = 0; document.activeElement?.blur(); };
+$('sDone').onclick = () => $('dStore').close();
+function drawStore() {
+  $('stores').replaceChildren(...S.stores.map(s => {
+    const r = el('input', { type: 'radio', name: 'st', checked: s.id === store().id });
+    r.onchange = () => { S.cur = s.id; commit(); drawStore(); };
+    const row = el('div', { className: 'st' }, el('label', {}, r, s.name));
+    if (S.stores.length > 1) {
+      const x = el('button', { className: 'x', type: 'button', textContent: '×', 'aria-label': 'Ta bort ' + s.name });
+      x.onclick = () => { $('dStore').close(); undoable(`${s.name} borttagen.`, () => { S.stores = S.stores.filter(y => y.id !== s.id); delete S.learned[s.id]; if (S.cur === s.id) S.cur = S.stores[0].id; }); };
+      row.append(x);
+    }
+    return row;
+  }));
+  $('hOrder').textContent = 'Ordning i ' + store().name;
+  $('order').replaceChildren(...order().map(d => {
+    const grip = el('button', { className: 'grip', type: 'button', 'aria-label': `Flytta ${d}. Använd piltangenterna.` });
+    const row = el('div', { className: 'od' }, el('span', { textContent: d }));
+    row.dataset.d = d;
+    if (S.extra.includes(d)) {
+      const x = el('button', { className: 'x', type: 'button', textContent: '×', 'aria-label': 'Ta bort ' + d });
+      x.onclick = () => { S.extra = S.extra.filter(y => y !== d); commit(); drawStore(); };
+      row.append(x);
+    }
+    row.append(grip); drag(grip, row);
+    return row;
+  }));
+}
+function keepOrder() { store().order = [...$('order').children].map(r => r.dataset.d); commit(); }
+function drag(grip, row) {
+  grip.onpointerdown = e => {
+    e.preventDefault(); grip.setPointerCapture(e.pointerId); row.classList.add('drag');
+    let y0 = e.clientY; const box = $('dStore');
+    let last = e.clientY, raf = requestAnimationFrame(function edge() {
+      const r = box.getBoundingClientRect(), v = last < r.top + 60 ? -8 : last > r.bottom - 60 ? 8 : 0;
+      if (v) { const b = box.scrollTop; box.scrollTop += v; y0 -= box.scrollTop - b; move(last); }
+      raf = requestAnimationFrame(edge);
+    });
+    function move(y) {
+      const h = row.offsetHeight; let dy = y - y0;
+      while (dy > h / 2 && row.nextElementSibling) { row.nextElementSibling.after(row); y0 += h; dy -= h; }
+      while (dy < -h / 2 && row.previousElementSibling) { row.previousElementSibling.before(row); y0 -= h; dy += h; }
+      row.style.transform = `translateY(${dy}px)`;
+    }
+    // Lyssnar på dokumentet: raden flyttas i DOM:en och kan då tappa sin pekare.
+    const mv = e => { last = e.clientY; move(last); };
+    const up = () => { cancelAnimationFrame(raf); document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); row.classList.remove('drag'); row.style.transform = ''; keepOrder(); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  };
+  grip.onkeydown = e => {
+    const t = e.key === 'ArrowUp' ? row.previousElementSibling : e.key === 'ArrowDown' ? row.nextElementSibling : null;
+    if (!t) return;
+    e.preventDefault(); e.key === 'ArrowUp' ? t.before(row) : t.after(row); keepOrder(); grip.focus();
+  };
+}
+$('sAdd').onsubmit = e => {
+  e.preventDefault(); const n = $('sNew').value.trim(); if (!n) return;
+  $('sNew').value = ''; const id = newId();
+  S.stores.push({ id, name: n, order: order() }); S.cur = id; commit(); drawStore();
+};
+$('oAdd').onsubmit = e => {
+  e.preventDefault(); const n = cap($('oNew').value.trim()); if (!n) return;
+  if ([...depts(), OTHER].some(d => lc(d) === lc(n))) return toast(`${n} finns redan.`);
+  $('oNew').value = ''; S.extra.push(n); commit(); drawStore();
+};
+
+/* ---------- läsa en bild ---------- */
+let job = 0;
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const me = ++job;
+  $('hScan').textContent = 'Läser bilden …'; $('cHint').hidden = $('cYes').hidden = true; $('rows').replaceChildren();
+  $('dScan').showModal();
+  try {
+    const pic = await toCanvas(f);
+    const lines = await readLines(pic);
+    if (me === job && $('dScan').open) review(pic, parse(lines));
+  } catch (err) {
+    if (me !== job) return;
+    $('dScan').close(); toast(err?.message || 'Bilden gick inte att läsa.');
+  }
+};
+async function toCanvas(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url;
+    try { await img.decode(); } catch { throw new Error('Bilden gick inte att öppna.'); }
+    const k = Math.min(1, 2800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = el('canvas', { width: Math.round(img.naturalWidth * k), height: Math.round(img.naturalHeight * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function readLines(c) {
+  if (window.testLines) return window.testLines;
+  if (!native) throw new Error('Bilder kan bara läsas i appen på telefonen.');
+  const { lines } = await Bild.read({ image: c.toDataURL('image/jpeg', 0.9).split(',')[1], words: Lexikon.VOCAB });
+  return lines;
+}
+function review(pic, found) {
+  if (!found.length) { $('dScan').close(); return toast('Hittade ingen text. Prova en ljusare bild rakt uppifrån.'); }
+  const rows = found.map(r => {
+    const on = el('input', { type: 'checkbox', checked: true, 'aria-label': 'Ta med ' + r.name });
+    const name = el('input', { value: r.name, 'aria-label': 'Vara', autocomplete: 'off' });
+    const qty = el('input', { value: r.qty, 'aria-label': 'Antal', placeholder: 'Antal', autocomplete: 'off' });
+    const sel = el('select', { 'aria-label': 'Avdelning' });
+    let chosen = r.dept; // satt av en rubrik på lappen eller av användaren
+    const suggest = () => fillDepts(sel, chosen || place(name.value));
+    suggest();
+    sel.onchange = () => { chosen = sel.value; };
+    name.oninput = suggest;
+    on.onchange = count;
+    let note = null;
+    if (lc(r.read) !== lc(r.name)) {
+      const b = el('button', { type: 'button', textContent: 'Använd det' });
+      b.onclick = () => { name.value = r.read; suggest(); note.remove(); };
+      note = el('small', {}, `Läste ”${r.read}”.`, b);
+    }
+    const node = el('div', { className: 'sr' }, crop(pic, r.box), on, el('div', { className: 'in' }, name, qty), note, sel);
+    return { node, on, name, qty, sel };
+  });
+  function count() { const n = rows.filter(r => r.on.checked).length; $('cYes').textContent = n === 1 ? 'Lägg till 1 vara' : `Lägg till ${n} varor`; $('cYes').disabled = !n; }
+  $('hScan').textContent = found.length === 1 ? 'Hittade 1 vara' : `Hittade ${found.length} varor`;
+  $('rows').replaceChildren(...rows.map(r => r.node));
+  $('cHint').hidden = $('cYes').hidden = false; count(); $('dScan').scrollTop = 0;
+  $('cYes').onclick = () => {
+    $('dScan').close();
+    undoable('Varorna ligger på listan.', () => {
+      for (const r of rows) {
+        const n = r.name.value.trim(); if (!r.on.checked || !n) continue;
+        addItem(n, r.qty.value.trim());
+        if (r.sel.value !== place(n)) learn(n, r.sel.value);
+      }
+    });
+  };
+}
+/* Klipper ut raden ur bilden, så att man kan jämföra med handstilen. */
+function crop(pic, b) {
+  const px = b.h * 0.25, x = Math.max(0, b.x - 0.01) * pic.width, y = Math.max(0, b.y - px) * pic.height;
+  const w = Math.min(pic.width - x, (b.w + 0.02) * pic.width), h = Math.min(pic.height - y, (b.h + 2 * px) * pic.height);
+  const k = Math.min(1, 112 / h, 700 / w), c = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
+  c.getContext('2d').drawImage(pic, x, y, w, h, 0, 0, c.width, c.height);
+  c.setAttribute('aria-hidden', 'true');
+  return c;
+}
+$('cNo').onclick = () => $('dScan').close();
+$('dScan').onclose = () => { job++; $('rows').replaceChildren(); };
+
+load().then(draw);
