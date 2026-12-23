@@ -23,7 +23,7 @@ Lägg aldrig e-postadresser i repot om det är publikt.
 
 ## Filer
 
-- `www/app.js` gränssnittet, `www/lexikon.js` avdelningar, antal och rättning av handstil, `www/rader.js` hittar de skrivna raderna i bilden och skriver rent dem före läsningen
+- `www/app.js` gränssnittet, `www/lexikon.js` avdelningar, antal och rättning av handstil (tabellen `HAND` är inlärd från riktiga lappar, och rättningar i appen räknas in ovanpå), `www/rader.js` hittar papperet och de skrivna raderna och skriver rent dem före läsningen
 - `native/CapacitorView.swift` tillägget `Bildlasare` (bild in, lagring), `native/Textlasning.swift` läser bilden flera gånger med olika bearbetning
 - `script/setup-native.mjs` lägger in tillägg, behörighetstexter och ikon efter `npx cap add ios`
 - `test/` körs med `node --test`

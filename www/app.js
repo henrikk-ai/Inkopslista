@@ -249,27 +249,30 @@ async function readLines(c) {
   if (!native && !window.testRead) throw new Error('Bilder kan bara läsas i appen på telefonen.');
   let clean = null;
   try { clean = cleanRows(c); } catch (e) { console.warn(e); } // hela bilden läses ändå
-  const ask = { image: c.toDataURL('image/jpeg', 0.9).split(',')[1], sheet: clean ? clean.canvas.toDataURL('image/png').split(',')[1] : '', words: [...Lexikon.VOCAB, ...(S.past || [])] };
+  const png = c => c.toDataURL('image/png').split(',')[1];
+  const ask = { image: c.toDataURL('image/jpeg', 0.9).split(',')[1], sheets: clean ? clean.sheets.map(png) : [], words: [...Lexikon.VOCAB, ...(S.past || [])] };
   const { passes, sheet = [] } = await (window.testRead || (a => Bild.read(a)))(ask);
   return { passes: clean ? [...passes, ...sheet.map(l => Rader.attach(l, clean.sh, clean.rows))] : passes, marks: clean ? clean.rows : [] };
 }
-/* Hittar raderna i bilden och skriver rent dem på ett vitt ark, som textläsningen klarar bättre än fotot. */
+/* Hittar raderna i bilden och skriver rent dem på vita ark, som textläsningen klarar bättre än fotot.
+   Arken görs i två storlekar, eftersom läsningen gör fel på olika ställen i dem. */
 function cleanRows(pic) {
-  const k = Math.min(1, 2016 / Math.max(pic.width, pic.height)), W = Math.round(pic.width * k), H = Math.round(pic.height * k);
+  const k = 2016 / Math.max(pic.width, pic.height), W = Math.round(pic.width * k), H = Math.round(pic.height * k);
   const c = el('canvas', { width: W, height: H }), g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, W, H);
-  const px = g.getImageData(0, 0, W, H).data, gray = new Uint8Array(W * H);
-  for (let i = 0; i < gray.length; i++) gray[i] = px[4 * i] * 0.299 + px[4 * i + 1] * 0.587 + px[4 * i + 2] * 0.114;
-  const rows = Rader.find(gray, W, H);
+  const found = Rader.find(g.getImageData(0, 0, W, H).data, W, H), rows = found.rows;
   if (!rows.length) return null;
-  const sh = Rader.sheet(gray, W, H, rows), z = Rader.zoom(sh, H, rows);
+  const sh = Rader.sheet(found, W, H);
   c.width = sh.W; c.height = sh.H;
   const out = g.createImageData(sh.W, sh.H);
   for (let i = 0; i < sh.gray.length; i++) { out.data[4 * i] = out.data[4 * i + 1] = out.data[4 * i + 2] = sh.gray[i]; out.data[4 * i + 3] = 255; }
   g.putImageData(out, 0, 0);
-  const canvas = el('canvas', { width: Math.round(sh.W * z), height: Math.round(sh.H * z) }), q = canvas.getContext('2d');
-  q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, canvas.width, canvas.height);
-  return { rows, sh, canvas };
+  const sheets = [60, 80].map(size => {
+    const z = Rader.zoom(sh, size), o = el('canvas', { width: Math.round(sh.W * z), height: Math.round(sh.H * z) }), q = o.getContext('2d');
+    q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, o.width, o.height);
+    return o;
+  });
+  return { rows, sh, sheets };
 }
 function review(pic, found) {
   if (!found.length) { $('dScan').close(); return toast('Hittade ingen text. Prova en ljusare bild rakt uppifrån.'); }

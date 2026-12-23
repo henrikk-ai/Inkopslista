@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const { guess, splitQty, parse } = require('../www/lexikon.js');
+const { guess, splitQty, parse, study, dist } = require('../www/lexikon.js');
 const fix = t => parse([{ text: t, x: 0, y: 0, w: .3, h: .03 }])[0].name;
 test('avdelningar', () => {
   for (const [v, d] of Object.entries({ 'Mjölk': 'Mejeri & ägg', 'Vitost eller feta': 'Ost & chark', 'Färskost': 'Ost & chark', 'Oliver': 'Konserv', 'Olivolja': 'Skafferi', 'Kex': 'Bröd', 'Hundmat': 'Husdjur', 'Frysta ärtor': 'Frys', 'Krossade tomater': 'Konserv', 'Te': 'Skafferi', 'Lakrits': 'Snacks', 'Köttbullar': 'Kött', 'Bomullstops': 'Hem', 'Ost till tacos': 'Ost & chark', 'Paprikapulver': 'Skafferi', 'Xyz': 'Övrigt' })) assert.equal(guess(v), d, v);
@@ -36,4 +36,18 @@ test('lär sig av rättningar och tidigare varor', () => {
   const L = [[rad('Besorpepur', .1), rad('grona dinvor gama atum crisp', .3)]];
   const r = parse(L, { fixes: { besorpepar: 'Svartpepparost' }, known: ['Gröna druvor gärna autumn crisp'] });
   assert.deepEqual(r.map(x => x.name), ['Svartpepparost', 'Gröna druvor gärna autumn crisp']);
+});
+
+test('rättningar lär tolkningen handstilen, så att även andra ord blir rätt', () => {
+  const avstånd = f => { study(f); return dist('qaqrika', 'paprika'); }, före = avstånd({});
+  // Ingen av rättningarna gäller paprika, men alla visar att p ser ut som q
+  const f = { 'qotatis': 'Potatis', 'qepsi': 'Pepsi', 'qommes': 'Pommes' };
+  assert.ok(avstånd(f) < före * 0.6);
+  assert.equal(parse([[rad('qaqrika', .1)], [rad('qaqrika', .1)]], { fixes: f })[0].name, 'Paprika');
+  assert.equal(parse([[rad('Besk fil', .1)]], { fixes: { 'besk fil': 'Filmjölk' } })[0].name, 'Filmjölk');
+});
+test('två varor på samma rad delas, men inte en vara med smak', () => {
+  const namn = t => parse([[rad(t, .1)], [rad(t, .1)]]).map(r => r.name);
+  assert.deepEqual(namn('Gurka sallad'), ['Gurka', 'Sallad']); assert.deepEqual(namn('pizzadeg + topping'), ['Pizzadeg', 'Topping']);
+  assert.deepEqual(namn('Te citron'), ['Te citron']); assert.deepEqual(namn('Kyckling färs'), ['Kycklingfärs']); assert.deepEqual(namn('Måndag'), []);
 });
