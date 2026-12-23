@@ -31,6 +31,10 @@ if (!plist.includes('NSCameraUsageDescription')) {
   fs.writeFileSync(file, plist);
 }
 
-// 3. Appikon
+// 3. Startbild (ersätter Capacitors egen)
+const splash = path.join(app, 'Assets.xcassets/Splash.imageset');
+for (const f of fs.readdirSync(splash).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(root, 'resources/splash.png'), path.join(splash, f));
+
+// 4. Appikon
 fs.copyFileSync(path.join(root, 'resources/icon-1024.png'), path.join(app, 'Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png'));
-console.log('✔ Inköpslista: bildläsare, Info.plist och ikon på plats');
+console.log('✔ Inköpslista: bildläsare, Info.plist, startbild och ikon på plats');

@@ -74,9 +74,10 @@ function undoable(text, fn) {
 /* ---------- listan ---------- */
 function draw() {
   $('storeName').textContent = store().name;
+  document.documentElement.dataset.c = Utseende.color(store(), S.stores);
   const groups = Map.groupBy ? Map.groupBy(S.items, i => place(i.name)) : S.items.reduce((m, i) => { const d = place(i.name); m.set(d, [...(m.get(d) || []), i]); return m; }, new Map());
   $('list').replaceChildren(...[...order(), OTHER].filter(d => groups.has(d)).map(d => el('section', {},
-    el('h2', { textContent: d }),
+    el('h2', {}, Utseende.icon(d), el('span', { textContent: d }), el('em')),
     ...groups.get(d).map(i => {
       const box = el('input', { type: 'checkbox', checked: i.done });
       box.onchange = () => { i.done = box.checked; save(); tally(); };
@@ -88,10 +89,16 @@ function draw() {
 }
 function tally() {
   const n = S.items.length, k = S.items.filter(i => i.done).length;
-  $('left').textContent = !n ? '' : k === n ? 'Klart!' : `${n - k} kvar`;
-  $('bar').firstChild.style.width = (n ? 100 * k / n : 0) + '%';
+  $('ring').hidden = !n;
+  if (n && k === n) { const t = Utseende.svg(Utseende.TICK, 'tick'); t.setAttribute('aria-label', 'Allt är klart'); t.removeAttribute('aria-hidden'); $('left').replaceChildren(t); }
+  else $('left').replaceChildren(el('b', { textContent: n - k }), el('small', { textContent: 'kvar' }));
+  $('arc').style.strokeDashoffset = n ? 100 - 100 * k / n : 100;
   $('empty').hidden = n > 0; $('foot').hidden = !n; $('clean').hidden = !k;
-  for (const s of document.querySelectorAll('section')) s.classList.toggle('all', !s.querySelector('input:not(:checked)'));
+  for (const s of document.querySelectorAll('section')) {
+    const all = s.querySelectorAll('input').length, left = s.querySelectorAll('input:not(:checked)').length;
+    s.classList.toggle('all', !left);
+    s.querySelector('h2 em').textContent = !left ? 'Klart' : left < all ? `${left} av ${all}` : all > 1 ? all : '';
+  }
 }
 $('add').onsubmit = e => {
   e.preventDefault();
@@ -127,7 +134,9 @@ function drawStore() {
   $('stores').replaceChildren(...S.stores.map(s => {
     const r = el('input', { type: 'radio', name: 'st', checked: s.id === store().id });
     r.onchange = () => { S.cur = s.id; commit(); drawStore(); };
-    const row = el('div', { className: 'st' }, el('label', {}, r, s.name));
+    const dot = el('i', {}, Utseende.svg(Utseende.TICK));
+    dot.style.setProperty('--s', Utseende.COLORS[Utseende.color(s, S.stores)][1]);
+    const row = el('div', { className: 'st' }, el('label', {}, r, dot, s.name));
     if (S.stores.length > 1) {
       const x = el('button', { className: 'x', type: 'button', textContent: '×', 'aria-label': 'Ta bort ' + s.name });
       x.onclick = () => { $('dStore').close(); undoable(`${s.name} borttagen.`, () => { S.stores = S.stores.filter(y => y.id !== s.id); delete S.learned[s.id]; if (S.cur === s.id) S.cur = S.stores[0].id; }); };
@@ -135,10 +144,17 @@ function drawStore() {
     }
     return row;
   }));
+  $('hColor').textContent = 'Färg för ' + store().name;
+  $('colors').replaceChildren(...Object.entries(Utseende.COLORS).map(([id, [name, hex]]) => {
+    const r = el('input', { type: 'radio', name: 'fa', checked: id === Utseende.color(store(), S.stores), 'aria-label': name });
+    r.onchange = () => { store().color = id; commit(); drawStore(); };
+    const w = el('label', { className: 'sw' }, r); w.style.setProperty('--s', hex);
+    return w;
+  }));
   $('hOrder').textContent = 'Ordning i ' + store().name;
   $('order').replaceChildren(...order().map(d => {
     const grip = el('button', { className: 'grip', type: 'button', 'aria-label': `Flytta ${d}. Använd piltangenterna.` });
-    const row = el('div', { className: 'od' }, el('span', { textContent: d }));
+    const row = el('div', { className: 'od' }, Utseende.icon(d), el('span', { textContent: d }));
     row.dataset.d = d;
     if (S.extra.includes(d)) {
       const x = el('button', { className: 'x', type: 'button', textContent: '×', 'aria-label': 'Ta bort ' + d });
@@ -194,7 +210,7 @@ $('file').onchange = async e => {
   if (!f) return;
   const me = ++job;
   $('hScan').textContent = 'Läser bilden …'; $('cHint').hidden = $('cYes').hidden = true; $('rows').replaceChildren();
-  $('dScan').showModal();
+  $('dScan').showModal(); document.activeElement?.blur();
   try {
     const pic = await toCanvas(f);
     const lines = await readLines(pic);

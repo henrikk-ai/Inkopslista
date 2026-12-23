@@ -2,6 +2,13 @@
   "appId": "se.kusing.inkopslista",
   "appName": "Inköpslista",
   "webDir": "www",
-  "ios": { "contentInset": "never", "backgroundColor": "#a01c26" },
-  "plugins": { "SystemBars": { "style": "DARK" } }
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b7a43"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
 }
