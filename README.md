@@ -10,7 +10,7 @@ Inköpslista för iPhone (Capacitor) som sorteras i butikens ordning. Fota en la
 
 1. **developer.apple.com → Identifiers → +**: registrera `se.kusing.inkopslista` (inga extra behörigheter).
 2. **App Store Connect → Appar → +**: skapa appen med samma paket-id.
-3. **GitHub → Settings → Secrets and variables → Actions**: samma fyra som i Nätkoll: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`.
+3. **GitHub → Settings → Secrets and variables → Actions**: samma fyra som i Nätkoll: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`. Nyckeln måste ha rollen **Admin**, annars får bygget inte signera appen. App Manager räcker inte.
 4. **Actions → Inköpslista testbygge** körs vid varje push och kollar att allt kompilerar.
 5. **Actions → Inköpslista till TestFlight** laddar upp appen.
 
