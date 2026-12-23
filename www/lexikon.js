@@ -11,8 +11,8 @@ const WORDS = {
 'Bröd': 'bröd knäckebröd limpa baguette bulle bullar fralla frallor levain toast skorpor lussekatt lussekatter lussebulle lussebullar kex korvbröd hamburgerbröd surdegsbröd rågbröd fullkornsbröd formfranska rostbröd lantbröd tunnbröd polarbröd hönökaka pitabröd naanbröd ciabatta focaccia croissant croissanter baguetter kanelbullar kardemummabullar wienerbröd digestive smörgåskex smörgåsrån finncrisp grissini wasa vörtbröd vörtlimpa julbröd brödsmulor scones',
 'Konserv': 'konserv konserver oliver tonfisk makrill sardiner ansjovis bönor kikärtor majs passata tomatpuré kokosmjölk kapris kidneybönor ananasringar fruktcocktail kronärtskockshjärtan saltgurka ättiksgurka cornichons syltlök kalamata surkål fiskbullar',
 'Husdjur': 'kattmat kattsand kattgodis kattströ hundmat hundgodis hundben tuggben hundpåsar fågelfrö fågelmat talgbollar kaninmat hö kattlåda hundfoder kattfoder våtfoder torrfoder hundsnacks kattsnacks fågelfoder hösnack strö',
-'Hem': 'tandkräm tandborste schampo balsam tvål duschkräm deodorant toalettpapper toapapper hushållspapper servetter servett tvättmedel tvättpulver sköljmedel diskmedel disktabletter maskindiskmedel rengöring svamptrasa disktrasa påsar soppåsar fryspåsar plastpåsar folie plastfolie bakplåtspapper blöjor bindor tamponger plåster batteri batterier glödlampa glödlampor ljus värmeljus tändstickor muggar tallrikar presentpapper tops bomullstops bomullspads rakblad hårspray tandborstar tandtråd munskölj munvatten duschtvål handtvål bodylotion hudkräm handkräm solkräm rakhyvel rakhyvlar raklödder trosskydd mensbindor kondomer bomull näsdukar pappersnäsdukar våtservetter blöja läppbalsam hårfärg alvedon ipren nässpray vitaminer fläckborttagning klorin toarengöring fönsterputs allrengöring såpa diskborste diskborstar tvättsvamp svampar skurborste moppar dammsugarpåsar sopsäckar avfallspåsar aluminiumfolie smörpapper bakformar muffinsformar gladpack papperstallrikar plastmuggar sugrör stearinljus blockljus kronljus gravljus tändare tändvätska grillkol lampor tejp lim pennor julklappspapper snören presentsnöre etiketter bestick engångsbestick',
-'Dryck': 'läsk cola fanta sprite pepsi vatten bubbelvatten mineralvatten must julmust öl lättöl cider vin saft energidryck tonic loka ramlösa dryck trocadero läskedryck päronläsk apelsinläsk citronläsk sockerdricka champis zingo julöl påskmust folköl alkoholfri alkoholfritt rödvin bubbel nocco fruktsoda blandsaft lingondricka flädersaft hallonsaft svartvinbärssaft kombucha festis',
+'Hem': 'tandkräm tandborste schampo balsam tvål duschkräm deodorant toalettpapper toapapper hushållspapper servetter servett tvättmedel tvättpulver sköljmedel diskmedel disktabletter maskindiskmedel rengöring svamptrasa disktrasa påsar soppåsar fryspåsar plastpåsar folie plastfolie bakplåtspapper blöjor bindor tamponger plåster batteri batterier glödlampa glödlampor ljus värmeljus tändstickor muggar tallrikar presentpapper tops bomullstops bomullspads rakblad hårspray tandborstar tandtråd munskölj munvatten duschtvål handtvål bodylotion hudkräm handkräm solkräm rakhyvel rakhyvlar raklödder trosskydd nattbindor mensbindor kondomer bomull näsdukar pappersnäsdukar våtservetter blöja läppbalsam hårfärg alvedon ipren nässpray vitaminer fläckborttagning klorin toarengöring fönsterputs allrengöring såpa diskborste diskborstar tvättsvamp svampar skurborste moppar dammsugarpåsar sopsäckar avfallspåsar aluminiumfolie smörpapper bakformar muffinsformar gladpack papperstallrikar plastmuggar sugrör stearinljus blockljus kronljus gravljus tändare tändvätska grillkol lampor tejp lim pennor julklappspapper snören presentsnöre etiketter bestick engångsbestick',
+'Dryck': 'läsk cola fanta sprite pepsi vatten bubbelvatten mineralvatten must julmust öl lättöl cider vin saft energidryck tonic loka ramlösa dryck trocadero läskedryck päronläsk apelsinläsk citronläsk sockerdricka champis zingo julöl påskmust folköl alkoholfri alkoholfritt rödvin bubbel nocco fruktsoda blandsaft oatly lingondricka flädersaft hallonsaft svartvinbärssaft kombucha festis',
 'Snacks': 'chips dipp dippmix popcorn nötter cashewnötter jordnötter ostbågar godis lösgodis lakrits polkagrisar praliner chokladkartong tuggummi snacks saltpinnar grillchips sourcream dillchips lantchips tortillachips nachos dippa ostkrokar cashew pistagenötter pistagenöt nötmix jordnötsringar micropopcorn lösviktsgodis chokladkaka chokladkakor marabou daim aladdin paradis kexchoklad skumtomtar skumgodis geléhallon kola knäck ischoklad marsipangrisar bilar ahlgrens lakritsbåtar tablettask pringles'
 };
 const KEYS = Object.entries(WORDS).flatMap(([d, t]) => t.split(' ').map(k => ({ k, d, re: new RegExp(k, 'g') })));
@@ -59,6 +59,7 @@ const pair = (list, cost) => { for (const g of list.split(' ')) for (const a of 
 pair('aåä oö', 0.2);
 pair('uvn nr ao eo ec hk tf gy gq yj ij lt bh rv mn uy', 0.4);
 pair('ae au ou lk kt lh lb it il sr dl da zs pg ci ck sc jg vy oö äo åo öa ue px dt fk js rt cr hn kr bp eö db', 0.6);
+pair('8ö 8o 8b 0o 0ö 1l 1i 5s 6b 9g 4a 3e 2z 7t', 0.4);
 const PAIRS = [['m', 'rn'], ['m', 'nn'], ['m', 'in'], ['m', 'ni'], ['d', 'cl'], ['d', 'ol'], ['k', 'ch'], ['k', 'lc'], ['h', 'li'], ['u', 'ii'], ['w', 'vv'], ['b', 'lo'], ['n', 'ri'], ['a', 'ci'], ['ks', 'x'], ['tt', 'h'], ['tt', 'lt'], ['ff', 'lf']];
 const MULTI = new Map();
 for (const [a, b] of PAIRS) for (const [x, y] of [[a, b], [b, a]]) (MULTI.get(x.at(-1) + y.at(-1)) ?? MULTI.set(x.at(-1) + y.at(-1), []).get(x.at(-1) + y.at(-1))).push([x, y]);
@@ -82,7 +83,7 @@ function dist(a, b, max = 99) {
 }
 const limit = n => n < 4 ? 0.4 : n < 5 ? 0.8 : n < 7 ? 1.4 : n < 10 ? 2.2 : n * 0.25;
 // Fraser läses som en helhet, även när mellanslagen hamnat fel
-const PHRASES = 'chips & dipp|creme fraiche|cottage cheese|pulled pork|red bull|pak choi|ginger ale|coca cola|pepsi max|corn flakes|autumn crisp|gröna druvor|röda druvor|hård getost|riven ost|rökt lax|gravad lax|lufttorkad skinka|kokt skinka|rökt skinka|krossade tomater|passerade tomater|gröna ärtor|röd lök|gul lök|grekisk yoghurt|turkisk yoghurt|naturell yoghurt|lätt creme fraiche|salt & peppar|söt senap|svarta bönor|vita bönor|gröna äpplen|flytande tvål|chili cheese|sweet chili|sour cream|tortilla chips|glutenfritt bröd'.split('|');
+const PHRASES = 'chips & dipp|creme fraiche|cottage cheese|pulled pork|red bull|pak choi|ginger ale|coca cola|pepsi max|corn flakes|autumn crisp|gröna druvor|röda druvor|hård getost|riven ost|rökt lax|gravad lax|lufttorkad skinka|kokt skinka|rökt skinka|krossade tomater|passerade tomater|gröna ärtor|röd lök|gul lök|grekisk yoghurt|turkisk yoghurt|naturell yoghurt|lätt creme fraiche|salt & peppar|söt senap|svarta bönor|vita bönor|gröna äpplen|flytande tvål|chili cheese|sweet chili|sour cream|tortilla chips|glutenfritt bröd|flytande smör|flytande margarin|malen svartpeppar|hel svartpeppar|långa bindor|tunna bindor'.split('|');
 const LEX = [...VOCAB, ...[...PLAIN].filter(w => !KNOWN.has(w)), ...PHRASES].filter(w => w.length > 2)
   .map(w => ({ w, f: fold(w).replace(/[ &]/g, ''), plus: PLAIN.has(w) && !KNOWN.has(w) ? 0.15 : 0 }));
 const seen = new Map();
@@ -105,8 +106,11 @@ function near(f) {
 }
 // Så mycket får ett tydligt skrivet ord rättas. Korta ord är ofta namn eller annat som ska stå kvar.
 const slack = f => f.length < 6 ? 0.5 : f.length * 0.2;
+// Vanliga förkortningar på lappar
+const SHORT = { cf: 'creme fraiche', 'c.f': 'creme fraiche', 'c f': 'creme fraiche' }, lc = s => s.trim().toLowerCase().replace(/\.$/, '');
 /* Tolkar en fras: varje ord, eller två–tre ord som egentligen är ett ("Halt bach"), mot ordlistan. */
 function decode(text, sure) {
+  if (SHORT[lc(text)]) return { text: SHORT[lc(text)], cost: 0.5, hit: 0 };
   const tok = text.trim().split(/\s+/).filter(Boolean), n = tok.length, best = [{ c: 0, out: [], hit: 0 }];
   for (let j = 1; j <= n; j++) for (let i = Math.max(0, j - 3); i < j; i++) {
     const from = best[i]; if (!from) continue;
@@ -150,11 +154,21 @@ function pieces(t) {
 }
 const strip = t => t.replace(/^[\s\-–•*·○□☐✓✔[\]()]+/, '').replace(/^\d{1,2}[.)]\s+/, '').replace(/\s+([.,:])/g, '$1');
 
-/* Samma rad från flera läsningar hör ihop om de överlappar i höjdled och sidled. */
-function rowsOf(passes) {
-  const rows = [];
+/* Samma rad från flera läsningar hör ihop om de överlappar i höjdled och sidled.
+   marks: rader som redan är hittade i bilden (www/rader.js). De finns kvar även om ingen läsning ger något. */
+function rowsOf(passes, marks) {
+  const rows = marks.map(({ x, y, w, h }) => ({ x, y, w, h, reads: [], mark: true }));
   passes.forEach((lines, p) => {
+    // Delar av samma markerade rad i samma läsning sätts ihop från vänster till höger
+    const own = new Map();
+    for (const l of lines) if (l.row != null) own.set(l.row, [...(own.get(l.row) || []), l]);
+    for (const [k, part] of own) {
+      part.sort((a, b) => a.x - b.x);
+      const text = part.map(l => l.text).join(' ');
+      rows[k].reads.push({ text, candidates: part.length === 1 ? part[0].candidates : [{ text, confidence: 1 }], p });
+    }
     for (const l of lines) {
+      if (l.row != null) continue;
       const mid = l.y + l.h / 2;
       let hit = null, top = 0.3;
       for (const r of rows) {
@@ -171,12 +185,13 @@ function rowsOf(passes) {
 }
 /* passes: en eller flera läsningar av samma bild, var och en [{ text, candidates, x, y, w, h }]
    med 0–1 och origo uppe till vänster. known: varor man haft förut. fixes: { läst: rättat }.
+   marks: rader hittade i bilden; en läsning med row hör till marks[row]. En rad som inte gick att läsa får name ''.
    Svar: [{ name, qty, read, dept, box, alt, sure }] där read är det som lästes och alt andra förslag. */
-function parse(passes, { known: past = [], fixes = {} } = {}) {
+function parse(passes, { known: past = [], fixes = {}, marks = [] } = {}) {
   if (!Array.isArray(passes[0])) passes = [passes];
   const pastF = past.map(w => ({ w, f: fold(w) })), fixF = Object.entries(fixes).map(([r, w]) => ({ w, f: fold(r) }));
   const out = [];
-  for (const row of rowsOf(passes)) {
+  for (const row of rowsOf(passes, marks)) {
     // Ord som alla läsningar är överens om är tydligt skrivna och rättas bara vid små avvikelser
     const count = new Map();
     for (const r of row.reads) for (const w of new Set(strip(r.text).split(/[\s,;:&]+/).map(x => fold(x.replace(/[^\p{L}]/gu, ''))))) count.set(w, (count.get(w) || 0) + 1);
@@ -209,7 +224,8 @@ function parse(passes, { known: past = [], fixes = {} } = {}) {
       });
     }
     const order = [...votes.values()].sort((a, b) => b.w - a.w);
-    if (!order.length) continue;
+    const box = { x: row.x, y: row.y, w: row.w, h: row.h, tight: !!row.mark };
+    if (!order.length) { if (row.mark) out.push({ name: '', qty: '', read: '', dept: '', box, alt: [], sure: false }); continue; }
     const win = order[0], total = order.reduce((s, v) => s + v.w, 0);
     win.items.forEach((it, k) => {
       const alt = [];
@@ -219,10 +235,11 @@ function parse(passes, { known: past = [], fixes = {} } = {}) {
       // Antal kan finnas i en annan läsning än den vinnande
       const qty = it.qty || order.find(v => v.items.length === win.items.length && v.items[k].qty && v.w > total * 0.15)?.items[k].qty || '';
       const d = guess(it.name);
-      out.push({ name: it.name, qty, read: it.read, dept: d === OTHER && win.head && win.head !== OTHER ? win.head : '', box: { x: row.x, y: row.y, w: row.w, h: row.h }, alt, sure: it.q < 0.12 && win.w > total * 0.5 });
+      out.push({ name: it.name, qty, read: it.read, dept: d === OTHER && win.head && win.head !== OTHER ? win.head : '', box, alt, sure: it.q < 0.12 && win.w > total * 0.5 });
     });
   }
-  return out;
+  const got = out.filter(r => r.name);
+  return out.length - got.length > got.length ? got : out;
 }
 const api = { OTHER, DEPTS: Object.keys(WORDS), VOCAB, guess, splitQty, parse, cap, fold, dist };
 if (typeof module !== 'undefined') module.exports = api; else root.Lexikon = api;

@@ -227,8 +227,8 @@ $('file').onchange = async e => {
   $('dScan').showModal(); document.activeElement?.blur();
   try {
     const pic = await toCanvas(f);
-    const passes = await readLines(pic);
-    if (me === job && $('dScan').open) review(pic, parse(passes, { known: S.past, fixes: S.fixes }));
+    const { passes, marks } = await readLines(pic);
+    if (me === job && $('dScan').open) review(pic, parse(passes, { known: S.past, fixes: S.fixes, marks }));
   } catch (err) {
     if (me !== job) return;
     $('dScan').close(); toast(err?.message || 'Bilden gick inte att läsa.');
@@ -246,23 +246,43 @@ async function toCanvas(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function readLines(c) {
-  if (window.testLines) return [window.testLines];
-  if (!native) throw new Error('Bilder kan bara läsas i appen på telefonen.');
-  const { passes } = await Bild.read({ image: c.toDataURL('image/jpeg', 0.9).split(',')[1], words: [...Lexikon.VOCAB, ...(S.past || [])] });
-  return passes;
+  if (!native && !window.testRead) throw new Error('Bilder kan bara läsas i appen på telefonen.');
+  let clean = null;
+  try { clean = cleanRows(c); } catch (e) { console.warn(e); } // hela bilden läses ändå
+  const ask = { image: c.toDataURL('image/jpeg', 0.9).split(',')[1], sheet: clean ? clean.canvas.toDataURL('image/png').split(',')[1] : '', words: [...Lexikon.VOCAB, ...(S.past || [])] };
+  const { passes, sheet = [] } = await (window.testRead || (a => Bild.read(a)))(ask);
+  return { passes: clean ? [...passes, ...sheet.map(l => Rader.attach(l, clean.sh, clean.rows))] : passes, marks: clean ? clean.rows : [] };
+}
+/* Hittar raderna i bilden och skriver rent dem på ett vitt ark, som textläsningen klarar bättre än fotot. */
+function cleanRows(pic) {
+  const k = Math.min(1, 2016 / Math.max(pic.width, pic.height)), W = Math.round(pic.width * k), H = Math.round(pic.height * k);
+  const c = el('canvas', { width: W, height: H }), g = c.getContext('2d', { willReadFrequently: true });
+  g.imageSmoothingQuality = 'high'; g.drawImage(pic, 0, 0, W, H);
+  const px = g.getImageData(0, 0, W, H).data, gray = new Uint8Array(W * H);
+  for (let i = 0; i < gray.length; i++) gray[i] = px[4 * i] * 0.299 + px[4 * i + 1] * 0.587 + px[4 * i + 2] * 0.114;
+  const rows = Rader.find(gray, W, H);
+  if (!rows.length) return null;
+  const sh = Rader.sheet(gray, W, H, rows), z = Rader.zoom(sh, H, rows);
+  c.width = sh.W; c.height = sh.H;
+  const out = g.createImageData(sh.W, sh.H);
+  for (let i = 0; i < sh.gray.length; i++) { out.data[4 * i] = out.data[4 * i + 1] = out.data[4 * i + 2] = sh.gray[i]; out.data[4 * i + 3] = 255; }
+  g.putImageData(out, 0, 0);
+  const canvas = el('canvas', { width: Math.round(sh.W * z), height: Math.round(sh.H * z) }), q = canvas.getContext('2d');
+  q.imageSmoothingQuality = 'high'; q.drawImage(c, 0, 0, canvas.width, canvas.height);
+  return { rows, sh, canvas };
 }
 function review(pic, found) {
   if (!found.length) { $('dScan').close(); return toast('Hittade ingen text. Prova en ljusare bild rakt uppifrån.'); }
   const rows = found.map(r => {
     const on = el('input', { type: 'checkbox', checked: true, 'aria-label': 'Ta med ' + r.name });
-    const name = el('input', { value: r.name, 'aria-label': 'Vara', autocomplete: 'off' });
+    const name = el('input', { value: r.name, 'aria-label': 'Vara', placeholder: r.name ? '' : 'Gick inte att läsa', autocomplete: 'off' });
     const qty = el('input', { value: r.qty, 'aria-label': 'Antal', placeholder: 'Antal', autocomplete: 'off' });
     const sel = el('select', { 'aria-label': 'Avdelning' });
     let chosen = r.dept; // satt av en rubrik på lappen eller av användaren
     const suggest = () => fillDepts(sel, chosen || place(name.value));
     suggest();
     sel.onchange = () => { chosen = sel.value; };
-    name.oninput = () => { suggest(); mark(); };
+    name.oninput = () => { suggest(); mark(); count(); };
     on.onchange = count;
     // Osäkra rader får tryckbara förslag, så att man slipper skriva
     let note = null;
@@ -281,10 +301,11 @@ function review(pic, found) {
     const node = el('div', { className: r.sure ? 'sr' : 'sr ask' }, crop(pic, r.box), on, el('div', { className: 'in' }, name, qty), note, sel);
     return { node, on, name, qty, sel, read: r.read };
   });
-  function count() { const n = rows.filter(r => r.on.checked).length; $('cYes').textContent = n === 1 ? 'Lägg till 1 vara' : `Lägg till ${n} varor`; $('cYes').disabled = !n; }
-  $('hScan').textContent = found.length === 1 ? 'Hittade 1 vara' : `Hittade ${found.length} varor`;
-  const ask = found.filter(r => !r.sure).length;
+  function count() { const n = rows.filter(r => r.on.checked && r.name.value.trim()).length; $('cYes').textContent = n === 1 ? 'Lägg till 1 vara' : `Lägg till ${n} varor`; $('cYes').disabled = !n; }
+  const got = found.filter(r => r.name).length, lost = found.length - got, ask = got - found.filter(r => r.sure).length;
+  $('hScan').textContent = got === 1 ? 'Hittade 1 vara' : `Hittade ${got} varor`;
   $('cHint').textContent = ask ? `${ask === 1 ? '1 rad är osäker och markerad' : `${ask} rader är osäkra och markerade`}. Tryck på rätt förslag eller skriv själv. Appen lär sig av det du rättar.` : 'Kontrollera mot bilden och rätta om något blev fel.';
+  if (lost) $('cHint').textContent += lost === 1 ? ' 1 rad gick inte att läsa. Skriv den själv eller lämna tom.' : ` ${lost} rader gick inte att läsa. Skriv dem själv eller lämna tomma.`;
   $('rows').replaceChildren(...rows.map(r => r.node));
   $('cHint').hidden = $('cYes').hidden = false; count(); $('dScan').scrollTop = 0;
   $('cYes').onclick = () => {
@@ -293,7 +314,7 @@ function review(pic, found) {
       for (const r of rows) {
         const n = r.name.value.trim(); if (!r.on.checked || !n) continue;
         addItem(n, r.qty.value.trim());
-        if (lc(n) !== lc(r.read)) correct(r.read, n);
+        if (r.read && lc(n) !== lc(r.read)) correct(r.read, n);
         if (r.sel.value !== place(n)) learn(n, r.sel.value);
       }
     });
@@ -301,7 +322,7 @@ function review(pic, found) {
 }
 /* Klipper ut raden ur bilden, så att man kan jämföra med handstilen. */
 function crop(pic, b) {
-  const px = b.h * 0.25, x = Math.max(0, b.x - 0.01) * pic.width, y = Math.max(0, b.y - px) * pic.height;
+  const px = b.tight ? 0 : b.h * 0.25, x = Math.max(0, b.x - 0.01) * pic.width, y = Math.max(0, b.y - px) * pic.height;
   const w = Math.min(pic.width - x, (b.w + 0.02) * pic.width), h = Math.min(pic.height - y, (b.h + 2 * px) * pic.height);
   const k = Math.min(1, 112 / h, 700 / w), c = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
   c.getContext('2d').drawImage(pic, x, y, w, h, 0, 0, c.width, c.height);

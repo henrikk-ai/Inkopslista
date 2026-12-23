@@ -20,11 +20,16 @@ enum Textlasning {
         return versions.compactMap { version in autoreleasepool { read(version, words: words) } }
     }
 
-    private static func read(_ image: CIImage, words: [String]) -> [[String: Any]]? {
+    /// Läser ett ark där www/rader.js har skrivit rent raderna, med och utan språkrättning.
+    static func sheet(_ image: CGImage, words: [String]) -> [[[String: Any]]] {
+        [true, false].compactMap { fix in autoreleasepool { read(CIImage(cgImage: image), words: words, correct: fix) } }
+    }
+
+    private static func read(_ image: CIImage, words: [String], correct: Bool = true) -> [[String: Any]]? {
         guard let cg = context.createCGImage(image, from: image.extent.integral) else { return nil }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        request.usesLanguageCorrection = correct
         request.customWords = words
         // Svenska finns från iOS 26. Annars används engelska, och ordlistan i appen rättar å, ä och ö.
         let supported = (try? request.supportedRecognitionLanguages()) ?? []

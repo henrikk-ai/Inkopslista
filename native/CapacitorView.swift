@@ -56,13 +56,15 @@ public class BildlasarePlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         let words = call.getArray("words", String.self) ?? []
+        let sheet = Data(base64Encoded: call.getString("sheet") ?? "").flatMap { UIImage(data: $0)?.cgImage }
 
         DispatchQueue.global(qos: .userInitiated).async {
             let passes = Textlasning.passes(image, words: words)
-            if passes.isEmpty {
+            let clean = sheet.map { Textlasning.sheet($0, words: words) } ?? []
+            if passes.isEmpty && clean.isEmpty {
                 call.reject("Bilden gick inte att läsa.")
             } else {
-                call.resolve(["passes": passes])
+                call.resolve(["passes": passes, "sheet": clean])
             }
         }
     }
