@@ -21,6 +21,7 @@ async function load() {
   try { raw = native ? (await Bild.loadState()).json : null; } catch {}
   if (!raw) try { raw = localStorage.getItem(KEY); } catch {}
   try { const s = JSON.parse(raw); if (valid(s)) S = s; } catch {}
+  S.past ??= S.items.map(i => i.name); // det som redan står på listan är värt att känna igen
 }
 function save() {
   const json = JSON.stringify(S);
@@ -42,8 +43,20 @@ function place(name) {
 }
 const learn = (name, d) => { (S.learned[store().id] ??= {})[lc(name)] = d; };
 let seq = 0;
+/* Appens minne för bildläsningen: varor man haft och hur handstilen lästes förra gången. */
+function remember(name) {
+  const p = S.past ??= [], k = lc(name), i = p.findIndex(x => lc(x) === k);
+  if (i >= 0) p.splice(i, 1);
+  p.unshift(cap(name.trim())); p.length = Math.min(p.length, 300);
+}
+function correct(read, name) {
+  const f = S.fixes ??= {}, k = lc(read);
+  delete f[k]; f[k] = cap(name);
+  const all = Object.keys(f); if (all.length > 300) delete f[all[0]];
+}
 const newId = () => Date.now().toString(36) + (seq++).toString(36);
 function addItem(name, qty) {
+  remember(name);
   const same = S.items.find(i => lc(i.name) === lc(name) && i.qty === qty);
   if (same) { same.done = false; return false; }
   S.items.push({ id: newId(), name: cap(name), qty, done: false });
@@ -122,6 +135,7 @@ $('iSave').onclick = () => {
   if (!name || !cur) return;
   const was = place(cur.name);
   cur.name = cap(name); cur.qty = $('iQty').value.trim();
+  remember(name);
   if (d !== was) learn(name, d);
   commit();
 };
@@ -213,8 +227,8 @@ $('file').onchange = async e => {
   $('dScan').showModal(); document.activeElement?.blur();
   try {
     const pic = await toCanvas(f);
-    const lines = await readLines(pic);
-    if (me === job && $('dScan').open) review(pic, parse(lines));
+    const passes = await readLines(pic);
+    if (me === job && $('dScan').open) review(pic, parse(passes, { known: S.past, fixes: S.fixes }));
   } catch (err) {
     if (me !== job) return;
     $('dScan').close(); toast(err?.message || 'Bilden gick inte att läsa.');
@@ -232,10 +246,10 @@ async function toCanvas(file) {
   } finally { URL.revokeObjectURL(url); }
 }
 async function readLines(c) {
-  if (window.testLines) return window.testLines;
+  if (window.testLines) return [window.testLines];
   if (!native) throw new Error('Bilder kan bara läsas i appen på telefonen.');
-  const { lines } = await Bild.read({ image: c.toDataURL('image/jpeg', 0.9).split(',')[1], words: Lexikon.VOCAB });
-  return lines;
+  const { passes } = await Bild.read({ image: c.toDataURL('image/jpeg', 0.9).split(',')[1], words: [...Lexikon.VOCAB, ...(S.past || [])] });
+  return passes;
 }
 function review(pic, found) {
   if (!found.length) { $('dScan').close(); return toast('Hittade ingen text. Prova en ljusare bild rakt uppifrån.'); }
@@ -248,19 +262,29 @@ function review(pic, found) {
     const suggest = () => fillDepts(sel, chosen || place(name.value));
     suggest();
     sel.onchange = () => { chosen = sel.value; };
-    name.oninput = suggest;
+    name.oninput = () => { suggest(); mark(); };
     on.onchange = count;
+    // Osäkra rader får tryckbara förslag, så att man slipper skriva
     let note = null;
-    if (lc(r.read) !== lc(r.name)) {
-      const b = el('button', { type: 'button', textContent: 'Använd det' });
-      b.onclick = () => { name.value = r.read; suggest(); note.remove(); };
-      note = el('small', {}, `Läste ”${r.read}”.`, b);
+    if (!r.sure) {
+      const opts = [...r.alt.slice(0, 2), r.read].filter((x, i, a) => x && lc(x) !== lc(r.name) && a.findIndex(y => lc(y) === lc(x)) === i);
+      if (opts.length) {
+        note = el('div', { className: 'opts', role: 'group', 'aria-label': 'Förslag' }, ...opts.map(t => {
+          const b = el('button', { type: 'button', textContent: t });
+          b.onclick = () => { name.value = t; name.oninput(); };
+          return b;
+        }));
+      }
     }
-    const node = el('div', { className: 'sr' }, crop(pic, r.box), on, el('div', { className: 'in' }, name, qty), note, sel);
-    return { node, on, name, qty, sel };
+    const mark = () => { for (const b of note?.children || []) b.setAttribute('aria-pressed', lc(b.textContent) === lc(name.value)); };
+    mark();
+    const node = el('div', { className: r.sure ? 'sr' : 'sr ask' }, crop(pic, r.box), on, el('div', { className: 'in' }, name, qty), note, sel);
+    return { node, on, name, qty, sel, read: r.read };
   });
   function count() { const n = rows.filter(r => r.on.checked).length; $('cYes').textContent = n === 1 ? 'Lägg till 1 vara' : `Lägg till ${n} varor`; $('cYes').disabled = !n; }
   $('hScan').textContent = found.length === 1 ? 'Hittade 1 vara' : `Hittade ${found.length} varor`;
+  const ask = found.filter(r => !r.sure).length;
+  $('cHint').textContent = ask ? `${ask === 1 ? '1 rad är osäker och markerad' : `${ask} rader är osäkra och markerade`}. Tryck på rätt förslag eller skriv själv. Appen lär sig av det du rättar.` : 'Kontrollera mot bilden och rätta om något blev fel.';
   $('rows').replaceChildren(...rows.map(r => r.node));
   $('cHint').hidden = $('cYes').hidden = false; count(); $('dScan').scrollTop = 0;
   $('cYes').onclick = () => {
@@ -269,6 +293,7 @@ function review(pic, found) {
       for (const r of rows) {
         const n = r.name.value.trim(); if (!r.on.checked || !n) continue;
         addItem(n, r.qty.value.trim());
+        if (lc(n) !== lc(r.read)) correct(r.read, n);
         if (r.sel.value !== place(n)) learn(n, r.sel.value);
       }
     });

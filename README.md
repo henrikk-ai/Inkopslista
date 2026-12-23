@@ -24,7 +24,7 @@ Lägg aldrig e-postadresser i repot om det är publikt.
 ## Filer
 
 - `www/app.js` gränssnittet, `www/lexikon.js` avdelningar, antal och rättning av handstil
-- `native/CapacitorView.swift` tillägget `Bildlasare` (textigenkänning och lagring)
+- `native/CapacitorView.swift` tillägget `Bildlasare` (bild in, lagring), `native/Textlasning.swift` läser bilden flera gånger med olika bearbetning
 - `script/setup-native.mjs` lägger in tillägg, behörighetstexter och ikon efter `npx cap add ios`
 - `test/` körs med `node --test`
 

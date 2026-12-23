@@ -7,7 +7,7 @@ const app = path.join(root, 'ios/App/App');
 if (!fs.existsSync(app)) { console.error('Hittar inte ios/App/App – kör först: npx cap add ios'); process.exit(1); }
 
 // 1. Swift: vy + tillägg (ersätter Capacitors CapacitorView.swift, som redan finns i projektet)
-fs.copyFileSync(path.join(root, 'native/CapacitorView.swift'), path.join(app, 'CapacitorView.swift'));
+fs.writeFileSync(path.join(app, 'CapacitorView.swift'), ['CapacitorView', 'Textlasning'].map(f => fs.readFileSync(path.join(root, `native/${f}.swift`), 'utf8')).join('\n'));
 
 // 2. Info.plist
 const file = path.join(app, 'Info.plist');

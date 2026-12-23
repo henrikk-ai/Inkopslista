@@ -4,7 +4,6 @@
 
 import SwiftUI
 import Capacitor
-import Vision
 import UIKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
@@ -59,37 +58,12 @@ public class BildlasarePlugin: CAPPlugin, CAPBridgedPlugin {
         let words = call.getArray("words", String.self) ?? []
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            request.customWords = words
-            request.minimumTextHeight = 0
-            // Svenska finns bara i nyare iOS. Saknas den används engelska, och ordlistan i appen rättar å, ä och ö.
-            let supported = (try? request.supportedRecognitionLanguages()) ?? []
-            let wanted = ["sv-SE", "en-US"].filter { supported.contains($0) }
-            if !wanted.isEmpty { request.recognitionLanguages = wanted }
-
-            do {
-                try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-            } catch {
+            let passes = Textlasning.passes(image, words: words)
+            if passes.isEmpty {
                 call.reject("Bilden gick inte att läsa.")
-                return
+            } else {
+                call.resolve(["passes": passes])
             }
-
-            let lines: [[String: Any]] = (request.results ?? []).compactMap { observation in
-                let candidates = observation.topCandidates(5)
-                guard let first = candidates.first else { return nil }
-                let box = observation.boundingBox // origo nere till vänster
-                return [
-                    "text": first.string,
-                    "candidates": candidates.map { ["text": $0.string, "confidence": Double($0.confidence)] as [String: Any] },
-                    "x": Double(box.minX),
-                    "y": Double(1 - box.maxY),
-                    "w": Double(box.width),
-                    "h": Double(box.height)
-                ]
-            }
-            call.resolve(["lines": lines])
         }
     }
 }
