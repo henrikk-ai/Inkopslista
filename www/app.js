@@ -15,7 +15,11 @@ const START = {
 let S = structuredClone(START);
 /* Butiker som tillkommit efter första versionen läggs till en gång. Tar man bort dem kommer de inte tillbaka.
    Ordningen utgår från ICA Maxi, så som den är inställd i telefonen. */
-const LATER = [{ id: 'ica-hallsberg', name: 'ICA Hallsberg', like: 'ica' }];
+const LATER = [
+  { id: 'ica-hallsberg', name: 'ICA Hallsberg', like: 'ica' },
+  { id: 'ica-kumla', name: 'ICA Maxi Kumla', like: 'ica' },
+  { id: 'ica-ekershallen', name: 'ICA Ekershallen Örebro', like: 'ica' }
+];
 function addLater() {
   S.added ??= [];
   for (const { id, name, like } of LATER) {
