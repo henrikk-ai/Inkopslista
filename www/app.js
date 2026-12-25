@@ -13,6 +13,19 @@ const START = {
   ]
 };
 let S = structuredClone(START);
+/* Butiker som tillkommit efter första versionen läggs till en gång. Tar man bort dem kommer de inte tillbaka.
+   Ordningen utgår från ICA Maxi, så som den är inställd i telefonen. */
+const LATER = [{ id: 'ica-hallsberg', name: 'ICA Hallsberg', like: 'ica' }];
+function addLater() {
+  S.added ??= [];
+  for (const { id, name, like } of LATER) {
+    if (S.added.includes(id)) continue;
+    S.added.push(id);
+    if (S.stores.some(s => s.id === id || s.name.trim().toLowerCase() === name.toLowerCase())) continue;
+    const from = S.stores.find(s => s.id === like) || START.stores.find(s => s.id === like);
+    S.stores.push({ id, name, order: [...from.order] });
+  }
+}
 
 /* ---------- lagring ---------- */
 const valid = s => s && s.v === 1 && Array.isArray(s.items) && s.stores?.length;
@@ -21,6 +34,7 @@ async function load() {
   try { raw = native ? (await Bild.loadState()).json : null; } catch {}
   if (!raw) try { raw = localStorage.getItem(KEY); } catch {}
   try { const s = JSON.parse(raw); if (valid(s)) S = s; } catch {}
+  addLater();
   S.past ??= S.items.map(i => i.name); // det som redan står på listan är värt att känna igen
 }
 function save() {
